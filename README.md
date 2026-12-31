@@ -1,35 +1,52 @@
 # dinkster-token-verifier
 
-`dinkster-token-verifier` verifies Dinkster access tokens and signed policy
-snapshots without calling the identity service for each request. It contains
-verification and policy code only. It does not sign or mint tokens, store
-accounts, access a database, or run a service.
+This Python library lets services verify [Dinkster](https://github.com/Kosinkadink/Dinkster)
+access tokens and signed policy snapshots. Application users do not need to
+install it separately. The verifier fetches and caches public signing keys;
+it does not issue tokens, store accounts or run a service.
 
-## Install
+## Install and check locally
 
-Consumers pin `dinkster-token-verifier==0.1.2` in package metadata and record
-the resolved PyPI wheel hashes in their lockfile. Before its first PyPI
-publication, build a local wheel with `python -m build`.
+Use Python 3.12 or newer. In your service's virtual environment, install the
+stable package and record its exact version and wheel hashes in your lockfile:
 
-## Releases
+```sh
+python -m pip install dinkster-token-verifier==0.1.2
+```
 
-Stable releases use the matching `vX.Y.Z` tag and build a wheel and sdist.
-Main pushes publish a wheel-only development release using the next patch
-and the total reachable commit count, such as `0.1.3.dev42`. Other branches
-and pull requests build development wheels without publishing. Both paths
-use `.github/workflows/release.yml` and PyPI trusted publishing.
+To work on the verifier instead, start in the repository root. These POSIX
+shell commands run the [verifier tests](tests/test_verifier.py) with local
+test keys and simulated HTTP responses. No account or live token is needed.
 
-Release wheels record the exact source commit in package metadata and
-`dinkster_token_verifier/_release.json`. Main publication records the same
-version and commit in an immutable annotated `main-VERSION` tag. Stable tags
-are annotated by the authorized publisher at the validated landed commit.
-Consumers update their exact requirement and lock together after publication.
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[dev]'
+python -m pytest -q tests/test_verifier.py
+```
 
-The repository owner must register the PyPI project `dinkster-token-verifier`
-with a trusted publisher for owner `Kosinkadink`, repository
-`dinkster-token-verifier`, workflow `release.yml`, environment `pypi`.
-The GitHub environment must permit Main and version tags under the owner's
-publication policy. No stored PyPI API token is used.
+## Verify a request
+
+Configure the issuer, audience and public key URL from trusted service settings.
+Replace the example values before integration. Reuse one verifier across
+requests so its key cache survives. Pass the token without the `Bearer ` prefix.
+
+```python
+from dinkster_token_verifier import TokenVerifier
+
+verifier = TokenVerifier(
+    jwks_url="https://identity.example/.well-known/jwks.json",
+    issuer="https://identity.example",
+    audience="dinkster-session",
+)
+
+async def request_principal(access_token: str):
+    return await verifier.verify(access_token)
+```
+
+Reject the request if the result is `None`. Otherwise check the returned
+principal's grants for the requested operation and resource. A valid signature
+alone does not authorize the operation.
 
 ## Access token contract
 
@@ -58,17 +75,6 @@ The verifier allows 30 seconds of clock skew and returns `None` for an invalid,
 expired, malformed, unsupported, or unverifiable token. It returns an immutable
 `VerifiedPrincipal` after all signature, claim, scope, and context checks pass.
 
-```python
-from dinkster_token_verifier import TokenVerifier
-
-verifier = TokenVerifier(
-    jwks_url="https://identity.example/.well-known/jwks.json",
-    issuer="https://identity.example",
-    audience="dinkster-session",
-)
-principal = await verifier.verify(access_token)
-```
-
 ## JWKS discovery and rotation contract
 
 The caller supplies the HTTPS JWKS URL advertised by its trusted identity
@@ -93,3 +99,23 @@ snapshots against caller-supplied trusted JWKS. Snapshots use type
 `dinkster-policy+jwt`, format 1, an exact 10-minute lifetime, and signed inputs
 whose recomposition must equal the signed effective policy. The pure policy
 models and narrowing-only evaluator live in `dinkster_token_verifier.policy`.
+
+## Releases
+
+Stable releases use the matching `vX.Y.Z` tag and build a wheel and sdist.
+Main pushes publish a wheel-only development release using the next patch
+and the total reachable commit count, such as `0.1.3.dev42`. Other branches
+and pull requests build development wheels without publishing. See the
+[release workflow](.github/workflows/release.yml) for the exact checks.
+
+Release wheels record the source commit in package metadata and
+`dinkster_token_verifier/_release.json`. Main publication records the same
+version and commit in an immutable annotated `main-VERSION` tag. Stable tags
+are annotated by the authorized publisher at the validated landed commit.
+Consumers update their exact requirement and lock together after publication.
+
+The repository owner must register the PyPI project `dinkster-token-verifier`
+with a trusted publisher for owner `Kosinkadink`, repository
+`dinkster-token-verifier`, workflow `release.yml`, environment `pypi`.
+The GitHub environment must permit Main and version tags under the owner's
+publication policy. No stored PyPI API token is used.
