@@ -40,6 +40,7 @@ verifier = TokenVerifier(
     audience="dinkster-session",
 )
 
+
 async def request_principal(access_token: str):
     return await verifier.verify(access_token)
 ```
