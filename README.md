@@ -14,8 +14,13 @@ stable package and record its exact version and wheel hashes in your lockfile:
 python -m pip install dinkster-token-verifier==0.1.2
 ```
 
+[Stable 0.1.2](https://pypi.org/project/dinkster-token-verifier/0.1.2/) rejects
+tokens with the `api:mint` scope. If your service verifies mint-only tokens,
+the [0.1.3.dev7 development wheel](https://pypi.org/project/dinkster-token-verifier/0.1.3.dev7/)
+supports them. Pin `dinkster-token-verifier==0.1.3.dev7` explicitly for that version.
+
 To work on the verifier instead, start in the repository root. These POSIX
-shell commands run the [verifier tests](tests/test_verifier.py) with local
+shell commands run the [verifier tests](https://github.com/Kosinkadink/dinkster-token-verifier/blob/main/tests/test_verifier.py) with local
 test keys and simulated HTTP responses. No account or live token is needed.
 
 ```sh
@@ -72,6 +77,9 @@ The signed payload must contain these claims:
 - `iat` and `exp`: integer Unix timestamps no more than 10 minutes apart.
 - `jti`: a canonical UUID.
 
+In `0.1.3.dev7`, a mint-only agent token must have `api:mint` as its sole scope,
+`org` set to `null` and exactly one project grant with an empty capability list.
+
 The verifier allows 30 seconds of clock skew and returns `None` for an invalid,
 expired, malformed, unsupported, or unverifiable token. It returns an immutable
 `VerifiedPrincipal` after all signature, claim, scope, and context checks pass.
@@ -107,7 +115,8 @@ Stable releases use the matching `vX.Y.Z` tag and build a wheel and sdist.
 Main pushes publish a wheel-only development release using the next patch
 and the total reachable commit count, such as `0.1.3.dev42`. Other branches
 and pull requests build development wheels without publishing. See the
-[release workflow](.github/workflows/release.yml) for the exact checks.
+[release workflow](https://github.com/Kosinkadink/dinkster-token-verifier/blob/main/.github/workflows/release.yml)
+for the exact checks.
 
 Release wheels record the source commit in package metadata and
 `dinkster_token_verifier/_release.json`. Main publication records the same
@@ -115,8 +124,15 @@ version and commit in an immutable annotated `main-VERSION` tag. Stable tags
 are annotated by the authorized publisher at the validated landed commit.
 Consumers update their exact requirement and lock together after publication.
 
-The repository owner must register the PyPI project `dinkster-token-verifier`
-with a trusted publisher for owner `Kosinkadink`, repository
-`dinkster-token-verifier`, workflow `release.yml`, environment `pypi`.
-The GitHub environment must permit Main and version tags under the owner's
-publication policy. No stored PyPI API token is used.
+The workflow uses PyPI trusted publishing from the `pypi` environment of
+`Kosinkadink/dinkster-token-verifier`. It does not store a PyPI API token.
+
+## Acknowledgements
+
+[joserfc](https://github.com/authlib/joserfc) verifies signatures,
+[HTTPX](https://github.com/encode/httpx) fetches public keys and
+[Pydantic](https://github.com/pydantic/pydantic) validates policy models.
+
+## License
+
+[Apache License 2.0](https://github.com/Kosinkadink/dinkster-token-verifier/blob/main/LICENSE)
